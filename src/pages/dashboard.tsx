@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { Link } from "wouter";
-import { useListTasks, useGetTaskStats, useDeleteTask, getListTasksQueryKey, getGetTaskStatsQueryKey } from "@workspace/api-client-react";
+import { useListTasks, useGetTaskStats, useDeleteTask, getListTasksQueryKey, getGetTaskStatsQueryKey } from "@/lib/api";
 import { useQueryClient } from "@tanstack/react-query";
 import { format } from "date-fns";
 import { 

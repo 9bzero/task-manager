@@ -11,7 +11,7 @@ import {
   getListTasksQueryKey, 
   getGetTaskStatsQueryKey,
   getGetTaskQueryKey
-} from "@workspace/api-client-react";
+} from "@/lib/api";
 import { useQueryClient } from "@tanstack/react-query";
 
 import { Button } from "@/components/ui/button";
@@ -178,7 +178,7 @@ export default function TaskFormPage() {
                     render={({ field }) => (
                       <FormItem>
                         <FormLabel className="font-mono text-xs uppercase tracking-wider text-muted-foreground">Status</FormLabel>
-                        <Select onValueChange={field.onChange} defaultValue={field.value}>
+                        <Select onValueChange={field.onChange} value={field.value}>
                           <FormControl>
                             <SelectTrigger>
                               <SelectValue placeholder="Select status" />
@@ -201,7 +201,7 @@ export default function TaskFormPage() {
                     render={({ field }) => (
                       <FormItem>
                         <FormLabel className="font-mono text-xs uppercase tracking-wider text-muted-foreground">Priority</FormLabel>
-                        <Select onValueChange={field.onChange} defaultValue={field.value}>
+                        <Select onValueChange={field.onChange} value={field.value}>
                           <FormControl>
                             <SelectTrigger>
                               <SelectValue placeholder="Select priority" />

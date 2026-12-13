@@ -1,104 +1,75 @@
-import { Router, type IRouter } from "express";
-import { eq } from "drizzle-orm";
-import { db, tasksTable, insertTaskSchema, updateTaskSchema } from "@workspace/db";
+import { Router, type IRouter, type Request, type Response } from "express";
+import type { TaskStore } from "../db";
+import { createTaskSchema, updateTaskSchema } from "../schemas";
 
-const router: IRouter = Router();
-
-router.get("/tasks", async (req, res) => {
-  try {
-    const tasks = await db.select().from(tasksTable).orderBy(tasksTable.createdAt);
-    res.json(tasks);
-  } catch (err) {
-    req.log.error({ err }, "Failed to fetch tasks");
-    res.status(500).json({ error: "Failed to fetch tasks" });
+function parseId(req: Request, res: Response): number | null {
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id) || id <= 0) {
+    res.status(400).json({ error: "Invalid task id" });
+    return null;
   }
-});
+  return id;
+}
 
-router.get("/tasks/stats", async (req, res) => {
-  try {
-    const tasks = await db.select().from(tasksTable);
-    const total = tasks.length;
-    const todo = tasks.filter((t) => t.status === "todo").length;
-    const in_progress = tasks.filter((t) => t.status === "in_progress").length;
-    const done = tasks.filter((t) => t.status === "done").length;
-    const high_priority = tasks.filter((t) => t.priority === "high").length;
-    res.json({ total, todo, in_progress, done, high_priority });
-  } catch (err) {
-    req.log.error({ err }, "Failed to fetch stats");
-    res.status(500).json({ error: "Failed to fetch stats" });
-  }
-});
+export function createTasksRouter(store: TaskStore): IRouter {
+  const router: IRouter = Router();
 
-router.get("/tasks/:id", async (req, res) => {
-  try {
-    const id = Number(req.params.id);
-    const [task] = await db.select().from(tasksTable).where(eq(tasksTable.id, id));
+  router.get("/tasks", (_req, res) => {
+    res.json(store.list());
+  });
+
+  // Must be registered before /tasks/:id
+  router.get("/tasks/stats", (_req, res) => {
+    res.json(store.stats());
+  });
+
+  router.get("/tasks/:id", (req, res) => {
+    const id = parseId(req, res);
+    if (id === null) return;
+    const task = store.get(id);
     if (!task) {
       res.status(404).json({ error: "Task not found" });
       return;
     }
     res.json(task);
-  } catch (err) {
-    req.log.error({ err }, "Failed to fetch task");
-    res.status(500).json({ error: "Failed to fetch task" });
-  }
-});
+  });
 
-router.post("/tasks", async (req, res) => {
-  try {
-    const parsed = insertTaskSchema.safeParse(req.body);
+  router.post("/tasks", (req, res) => {
+    const parsed = createTaskSchema.safeParse(req.body);
     if (!parsed.success) {
       res.status(400).json({ error: "Invalid data", details: parsed.error.issues });
       return;
     }
-    const [task] = await db.insert(tasksTable).values(parsed.data).returning();
-    res.status(201).json(task);
-  } catch (err) {
-    req.log.error({ err }, "Failed to create task");
-    res.status(500).json({ error: "Failed to create task" });
-  }
-});
+    res.status(201).json(store.create(parsed.data));
+  });
 
-router.put("/tasks/:id", async (req, res) => {
-  try {
-    const id = Number(req.params.id);
+  const update = (req: Request, res: Response) => {
+    const id = parseId(req, res);
+    if (id === null) return;
     const parsed = updateTaskSchema.safeParse(req.body);
     if (!parsed.success) {
       res.status(400).json({ error: "Invalid data", details: parsed.error.issues });
       return;
     }
-    const [task] = await db
-      .update(tasksTable)
-      .set({ ...parsed.data, updatedAt: new Date() })
-      .where(eq(tasksTable.id, id))
-      .returning();
+    const task = store.update(id, parsed.data);
     if (!task) {
       res.status(404).json({ error: "Task not found" });
       return;
     }
     res.json(task);
-  } catch (err) {
-    req.log.error({ err }, "Failed to update task");
-    res.status(500).json({ error: "Failed to update task" });
-  }
-});
+  };
+  router.put("/tasks/:id", update);
+  router.patch("/tasks/:id", update);
 
-router.delete("/tasks/:id", async (req, res) => {
-  try {
-    const id = Number(req.params.id);
-    const [task] = await db
-      .delete(tasksTable)
-      .where(eq(tasksTable.id, id))
-      .returning();
-    if (!task) {
+  router.delete("/tasks/:id", (req, res) => {
+    const id = parseId(req, res);
+    if (id === null) return;
+    if (!store.delete(id)) {
       res.status(404).json({ error: "Task not found" });
       return;
     }
     res.json({ success: true });
-  } catch (err) {
-    req.log.error({ err }, "Failed to delete task");
-    res.status(500).json({ error: "Failed to delete task" });
-  }
-});
+  });
 
-export default router;
+  return router;
+}

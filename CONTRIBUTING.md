@@ -1,13 +1,15 @@
 # Contributing
 
 This project has a frontend and a backend — make sure you test both sides.
+No external database is needed: SQLite runs through Node's built-in module.
 
 ```bash
-# You need a PostgreSQL database
-cp .env.example .env  # add DATABASE_URL
-npm install
-npm run db:push       # migrations
-npm run dev
+npm ci
+npm run dev          # API on :3001 + Vite on http://localhost:5173
+npm test             # API integration tests
+npm run typecheck
+npm run build
 ```
 
-Open an issue before working on anything significant. PRs for bug fixes can come directly.
+Requires Node.js >= 22.13. Open an issue before working on anything
+significant. PRs for bug fixes can come directly.

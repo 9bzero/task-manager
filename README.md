@@ -1,42 +1,101 @@
 # task-manager
 
-Full-stack task management app. React frontend, Express API, PostgreSQL database, Drizzle ORM.
+Full-stack task management app. React frontend, Express API, SQLite database —
+one self-contained repository, no external services to provision.
 
 ## Stack
 
-- **Frontend:** React + TypeScript + Vite + Tailwind CSS
-- **Backend:** Node.js + Express 5
-- **Database:** PostgreSQL + Drizzle ORM
-- **Validation:** Zod
+- **Frontend:** React 19 + TypeScript + Vite + Tailwind CSS 4 + TanStack Query
+- **Backend:** Node.js (>= 22.13) + Express 5
+- **Database:** SQLite via Node's built-in `node:sqlite` — a single file at
+  `./data/tasks.db` (created automatically; no database server, no native
+  dependencies to compile)
+- **Validation:** Zod on the API (and in the task form)
 
 ## Features
 
-- Create, edit, and delete tasks
-- Priority levels (Low / Medium / High / Critical) and due dates
-- Category grouping and filters
-- Search across all tasks
-- Full REST API — all state lives in PostgreSQL, nothing in localStorage
+- Create, edit, and delete tasks (title, description, status, priority)
+- Status workflow: To Do / In Progress / Done, with dashboard filters
+- Priority levels: Low / Medium / High
+- Dashboard stats (totals per status, high-priority count)
+- Full REST API — all state lives in SQLite, nothing in localStorage
+- Three demo tasks are seeded into an empty database on first run
+  (disable with `SEED_DEMO=false`)
 
-## Setup
+## Quick start
+
+Requires Node.js >= 22.13 (for the built-in SQLite module).
 
 ```bash
-# You need a PostgreSQL database
-# Copy .env.example to .env and add your DATABASE_URL
-
-npm install
-npm run db:push   # run migrations
-npm run dev       # starts both frontend and API
+npm ci
+npm run dev        # API on :3001 + Vite dev server on http://localhost:5173
 ```
+
+That's it — no `.env` file is required. The database file and demo tasks are
+created on first start.
+
+### Production
+
+```bash
+npm run build      # builds the client (dist/public) and the API (dist/server)
+npm start          # one process serves both the API and the client on :3001
+```
+
+## Configuration
+
+All optional; see `.env.example`. Note the app reads real environment
+variables — it does not load a `.env` file by itself, so export them in your
+shell or process manager.
+
+| Variable        | Default           | Purpose                                             |
+| --------------- | ----------------- | --------------------------------------------------- |
+| `PORT`          | `3001`            | API port (in production, also serves the client)    |
+| `DATABASE_PATH` | `./data/tasks.db` | SQLite file location (`:memory:` for ephemeral)     |
+| `SEED_DEMO`     | _(enabled)_       | Set to `false` to skip demo-task seeding            |
+| `LOG_LEVEL`     | `info`            | pino log level                                      |
+
+## Scripts
+
+| Script              | What it does                                            |
+| ------------------- | ------------------------------------------------------- |
+| `npm run dev`       | API (tsx watch) + Vite together                         |
+| `npm run dev:api`   | API only, with reload                                   |
+| `npm run dev:web`   | Vite only (proxies `/api` to the API port)              |
+| `npm run build`     | Production build of client and server                   |
+| `npm start`         | Run the production build                                |
+| `npm run seed`      | Insert demo tasks if the database is empty (idempotent) |
+| `npm test`          | API integration tests (in-memory SQLite, node:test)     |
+| `npm run typecheck` | TypeScript check for client and server                  |
 
 ## API
 
 ```
-GET    /api/tasks
-POST   /api/tasks
-PATCH  /api/tasks/:id
-DELETE /api/tasks/:id
+GET    /api/healthz        -> { "status": "ok" }
+GET    /api/tasks          -> Task[]
+GET    /api/tasks/stats    -> { total, todo, in_progress, done, high_priority }
+GET    /api/tasks/:id      -> Task
+POST   /api/tasks          -> 201 Task     (body validated with Zod)
+PUT    /api/tasks/:id      -> Task         (partial fields accepted)
+PATCH  /api/tasks/:id      -> Task
+DELETE /api/tasks/:id      -> { "success": true }
+```
+
+A task is `{ id, title, description, status, priority, createdAt, updatedAt }`
+where `status` is `todo | in_progress | done` and `priority` is
+`low | medium | high`. Invalid input returns `400` with Zod issue details;
+unknown ids return `404`.
+
+## Project layout
+
+```
+src/            React client (pages, components, typed API client in src/lib/api.ts)
+server/src/     Express API (routes, Zod schemas, SQLite store in db.ts)
+server/test/    API integration tests
+scripts/        dev runner and server bundling
+data/           SQLite database file (created at runtime, gitignored)
 ```
 
 ## Notes
 
-Auth is not implemented — this is a single-user local app. If you expose the API publicly without adding auth, anyone can read and modify your tasks. Planning to add Clerk auth at some point.
+Auth is not implemented — this is a single-user local app. If you expose the
+API publicly without adding auth, anyone can read and modify your tasks.

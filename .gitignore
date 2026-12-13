@@ -1,6 +1,11 @@
 node_modules/
 dist/
+data/
 .env
+.env.*
+!.env.example
 *.local
+*.tsbuildinfo
 .tsbuildinfo
-.replit-artifact/
+coverage/
+.DS_Store
