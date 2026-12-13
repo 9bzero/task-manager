@@ -32,7 +32,19 @@ npm run dev        # API on :3001 + Vite dev server on http://localhost:5173
 ```
 
 That's it — no `.env` file is required. The database file and demo tasks are
-created on first start.
+created on first start. Open http://localhost:5173; the API health check is
+at http://localhost:3001/api/healthz.
+
+To start with an empty board instead of the demo tasks:
+
+```bash
+SEED_DEMO=false npm run dev
+```
+
+`npm run seed` inserts the three demo tasks, but only into an empty
+database — running it again does nothing. To reset everything, stop the
+server and delete `data/tasks.db` (plus `data/tasks.db-wal` /
+`data/tasks.db-shm` if present); the next start recreates it.
 
 ### Production
 
@@ -82,8 +94,18 @@ DELETE /api/tasks/:id      -> { "success": true }
 
 A task is `{ id, title, description, status, priority, createdAt, updatedAt }`
 where `status` is `todo | in_progress | done` and `priority` is
-`low | medium | high`. Invalid input returns `400` with Zod issue details;
-unknown ids return `404`.
+`low | medium | high`. On create, `status` defaults to `todo` and
+`priority` to `medium`. Updates are partial: send only the fields you want
+to change (send `"description": null` to clear a description). Unknown
+fields are rejected. Invalid input returns `400` with Zod issue details,
+malformed JSON returns `400`, and unknown ids or API routes return `404` —
+errors are always JSON, e.g. `{ "error": "Task not found" }`.
+
+```bash
+curl -X POST http://localhost:3001/api/tasks \
+  -H 'Content-Type: application/json' \
+  -d '{"title":"Ship it","priority":"high"}'
+```
 
 ## Project layout
 

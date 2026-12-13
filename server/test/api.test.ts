@@ -1,6 +1,9 @@
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import type { Server } from "node:http";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import type { TaskStore } from "../src/db";
 
 let server: Server;
@@ -135,4 +138,91 @@ test("demo seed only fills an empty database", async () => {
   assert.equal(seeded.list().length, 3);
   assert.equal(seeded.seedDemo(), 0); // second call is a no-op
   seeded.close();
+});
+
+test("partial update keeps other fields and can clear the description", async () => {
+  const created = await json(
+    await fetch(`${base}/api/tasks`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        title: "  Keep me  ",
+        description: "details",
+        status: "in_progress",
+        priority: "high",
+      }),
+    }),
+  );
+  assert.equal(created.title, "Keep me"); // title is trimmed
+  const id = created.id as number;
+
+  const patched = await json(
+    await fetch(`${base}/api/tasks/${id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ description: null }),
+    }),
+  );
+  assert.equal(patched.description, null);
+  assert.equal(patched.title, "Keep me");
+  assert.equal(patched.status, "in_progress");
+  assert.equal(patched.priority, "high");
+
+  assert.equal(
+    (await fetch(`${base}/api/tasks/${id}`, { method: "DELETE" })).status,
+    200,
+  );
+});
+
+test("unknown fields, malformed JSON, and unknown API routes", async () => {
+  const unknownField = await fetch(`${base}/api/tasks`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ title: "x", owner: "someone" }),
+  });
+  assert.equal(unknownField.status, 400);
+
+  const malformed = await fetch(`${base}/api/tasks`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: "{not json",
+  });
+  assert.equal(malformed.status, 400);
+  assert.equal((await json(malformed)).error, "Invalid JSON");
+
+  const missing = await fetch(`${base}/api/nope`);
+  assert.equal(missing.status, 404);
+  assert.equal((await json(missing)).error, "Not found");
+
+  const updateMissing = await fetch(`${base}/api/tasks/9999`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ status: "done" }),
+  });
+  assert.equal(updateMissing.status, 404);
+});
+
+test("tasks persist in a database file across reopen", async () => {
+  const { TaskStore } = await import("../src/db");
+  const dir = mkdtempSync(path.join(tmpdir(), "task-manager-test-"));
+  const file = path.join(dir, "tasks.db");
+  try {
+    const first = new TaskStore(file, false);
+    first.create({
+      title: "Persisted",
+      description: null,
+      status: "todo",
+      priority: "low",
+    });
+    first.close();
+
+    const second = new TaskStore(file, false);
+    assert.deepEqual(
+      second.list().map((task) => task.title),
+      ["Persisted"],
+    );
+    second.close();
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

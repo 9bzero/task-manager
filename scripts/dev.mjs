@@ -3,7 +3,7 @@
 import { spawn } from "node:child_process";
 
 const port = process.env.PORT ?? "3001";
-const env = { ...process.env, PORT: port };
+const env = { ...process.env, PORT: port, NODE_ENV: process.env.NODE_ENV ?? "development" };
 
 const children = [
   spawn("npx", ["tsx", "watch", "server/src/index.ts"], {

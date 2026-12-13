@@ -21,7 +21,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
 
 export default function Dashboard() {
-  const { data: tasks, isLoading: tasksLoading } = useListTasks();
+  const { data: tasks, isLoading: tasksLoading, isError: tasksError } = useListTasks();
   const { data: stats, isLoading: statsLoading } = useGetTaskStats();
   const deleteTask = useDeleteTask();
   const queryClient = useQueryClient();
@@ -104,7 +104,12 @@ export default function Dashboard() {
           <Button variant={filterStatus === "done" ? "default" : "ghost"} size="sm" onClick={() => setFilterStatus("done")}>Done</Button>
         </div>
 
-        {tasksLoading ? (
+        {tasksError ? (
+          <div className="text-center py-12 border rounded-lg bg-card/50 border-dashed">
+            <AlertCircle className="w-6 h-6 mx-auto mb-3 text-destructive" />
+            <div className="text-muted-foreground">Could not load tasks. Check that the API server is running, then refresh.</div>
+          </div>
+        ) : tasksLoading ? (
           <div className="space-y-3">
             {[1,2,3].map(i => <Skeleton key={i} className="h-20 w-full" />)}
           </div>

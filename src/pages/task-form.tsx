@@ -37,8 +37,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 
 const taskSchema = z.object({
-  title: z.string().min(1, "Title is required").max(100),
-  description: z.string().optional().nullable(),
+  title: z.string().trim().min(1, "Title is required").max(200),
+  description: z.string().max(5000).optional().nullable(),
   status: z.enum(["todo", "in_progress", "done"]).default("todo"),
   priority: z.enum(["low", "medium", "high"]).default("medium"),
 });
@@ -54,7 +54,7 @@ export default function TaskFormPage() {
   const isEditing = !!params.id && params.id !== "new";
   const taskId = isEditing ? parseInt(params.id!) : 0;
 
-  const { data: task, isLoading: taskLoading } = useGetTask(taskId, {
+  const { data: task, isLoading: taskLoading, isError: taskError } = useGetTask(taskId, {
     query: {
       enabled: isEditing,
       queryKey: getGetTaskQueryKey(taskId)
@@ -129,7 +129,12 @@ export default function TaskFormPage() {
 
       <Card className="shadow-sm">
         <CardContent className="pt-6">
-          {taskLoading ? (
+          {isEditing && taskError ? (
+            <div className="text-center py-12 space-y-4">
+              <p className="text-muted-foreground">This task could not be loaded. It may have been deleted.</p>
+              <Button variant="outline" onClick={() => setLocation("/")}>Back to dashboard</Button>
+            </div>
+          ) : taskLoading ? (
             <div className="space-y-4">
               <Skeleton className="h-10 w-full" />
               <Skeleton className="h-32 w-full" />
